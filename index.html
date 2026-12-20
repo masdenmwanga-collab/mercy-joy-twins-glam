@@ -229,6 +229,7 @@ button.card{text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%
 .loc button.on{background:var(--gold);color:var(--bg);border-color:var(--gold)}
 .cg button.has{position:relative}
 .cg button.has::after{content:"";position:absolute;bottom:5px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:var(--gold)}
+.rq{font-size:clamp(1.2rem,2.6vw,1.6rem)}
 /* reveal */
 .rv{opacity:0;transform:translateY(22px);transition:opacity 1.4s cubic-bezier(.2,.7,.2,1),transform 1.4s cubic-bezier(.2,.7,.2,1)}
 .rv.in{opacity:1;transform:none}
@@ -255,7 +256,7 @@ button.card{text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%
 <section class="about" id="about"><div class="wrap grid2">
 <div class="ph rv" role="img" aria-label="Mercy and Joy"></div>
 <div class="rv"><p class="small">The artists</p><h2>Two sisters.<br>One signature touch.</h2>
-<p>We are Mercy and Joy, the twin makeup artists behind Mercy & Joy Twins Glam. Our passion is to enhance your natural beauty and make you feel confident, elegant and uniquely you.</p>
+<p id="abt">We are Mercy and Joy, the twin makeup artists behind Mercy & Joy Twins Glam. Our passion is to enhance your natural beauty and make you feel confident, elegant and uniquely you.</p>
 <p>Every look is tailored to your preferences, whether it is a soft everyday finish or full glam for your biggest day.</p>
 <p class="sign">Joy & Mercy</p></div></div></section>
 
@@ -289,11 +290,18 @@ button.card{text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%
 
 <section class="rev" id="reviews"><div class="wrap">
 <p class="small rv">Reviews</p><h2 class="rv">Kind words</h2>
-<p class="quote rv">Client reviews will appear here once Joy and Mercy add them.</p></div></section>
+<div id="rvl"><p class="quote rv">Client reviews will appear here once Joy and Mercy add them.</p></div>
+<button class="ghost" id="rvb" type="button" style="margin-top:2rem">Leave a review</button>
+<form id="rvf" hidden style="max-width:30rem;margin:1.6rem auto 0;text-align:left;display:grid;gap:12px" novalidate>
+<label>Your name<input id="rn" maxlength="60" autocomplete="name"></label>
+<label>Stars<select id="rs"><option value="5">5 stars</option><option value="4">4 stars</option><option value="3">3 stars</option><option value="2">2 stars</option><option value="1">1 star</option></select></label>
+<label>Your review<textarea id="rm" rows="3" maxlength="1000"></textarea></label>
+<input id="rh" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">
+<button class="cta" type="submit">Send review</button><p id="rmsg" class="ct" style="margin:0" role="status"></p></form></div></section>
 
 <section class="menu" id="faq" style="background:var(--bg)"><div class="wrap">
 <p class="small rv">Questions</p><h2 class="rv">Good to know</h2>
-<div class="rv">
+<div class="rv" id="fql">
 <details><summary>How do I book?</summary><p>Send a booking request below or message us on WhatsApp. We confirm your slot personally.</p></details>
 <details><summary>Do you travel to the event location?</summary><p>Details coming soon. Please ask us on WhatsApp.</p></details>
 <details><summary>Is a deposit required?</summary><p>Details coming soon. Please ask us on WhatsApp.</p></details>
@@ -348,7 +356,7 @@ m.querySelectorAll('a').forEach(a=>a.onclick=()=>{m.classList.remove('open');b.c
 const io=new IntersectionObserver(e=>e.forEach(x=>{if(x.isIntersecting){x.target.classList.add('in');io.unobserve(x.target)}}),{threshold:.12});
 document.querySelectorAll('.rv').forEach(e=>io.observe(e));
 const lb=$('#lb'),cs=getComputedStyle(document.documentElement);
-document.querySelectorAll('[data-lb]').forEach(t=>t.onclick=()=>{lb.querySelector('img').src=cs.getPropertyValue(t.dataset.lb).trim().slice(4,-1);lb.classList.add('on')});
+document.addEventListener('click',e=>{const t=e.target.closest('[data-lb]');if(!t)return;lb.querySelector('img').src=t.dataset.src||cs.getPropertyValue(t.dataset.lb).trim().slice(4,-1);lb.classList.add('on')});
 const cl=()=>lb.classList.remove('on');$('#lbx').onclick=cl;lb.onclick=e=>{if(e.target===lb)cl()};addEventListener('keydown',e=>{if(e.key==='Escape')cl()});
 const BOOKED=[]; /* dates already taken as 'YYYY-MM-DD'. The admin dashboard will fill this later. */
 const SV=[['Full Glam (with lashes)','A complete glam look, finished with lashes.',2000],['Simple Glam','Soft, natural makeup for everyday.',1000],['Eyebrows','Shaped and defined brows.',300],['Makeup Touch-up','A quick refresh to keep your look flawless.',800],['Bridal Makeup','Timeless bridal makeup for your big day.',4000],['Bridesmaids (with lashes)','Matching glam for the bridal party, with lashes.',2000],['Teens & Little Ones','Gentle, age-appropriate makeup.',1200],['Additional Person','Add one more person to your booking.',1000]];
@@ -378,7 +386,7 @@ $('#sl').onclick=e=>{const b=e.target.closest('[data-t]');if(b){sel.t=b.dataset.
 $('#c1').onclick=()=>{show(2);jump()};
 const dLab=()=>new Date(sel.d+'T00:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'}),tLab=()=>(T.find(t=>t.v===sel.t)||{}).l||sel.t;
 function summary(){const sv=SV.find(x=>x[0]===sel.s),sm=$('#sm');sm.textContent='';
-[['Service',sel.s],['Date',dLab()],['Time',tLab()],['Price',sv?'KSh '+sv[2].toLocaleString('en-GB'):'']].forEach(([a,b])=>{const d=document.createElement('div'),s=document.createElement('span'),e=document.createElement('b');s.textContent=a;e.textContent=b;e.style.fontWeight=300;d.append(s,e);sm.append(d)})}
+[['Service',sel.s],['Date',dLab()],['Time',tLab()],...(((SV.find(x=>x[0]===sel.s)||[])[4])?[['Estimated length',(x=>x>=60?(x/60)+' hr':x+' min')(SV.find(x=>x[0]===sel.s)[4])]]:[]),['Price',sv?'KSh '+sv[2].toLocaleString('en-GB'):'']].forEach(([a,b])=>{const d=document.createElement('div'),s=document.createElement('span'),e=document.createElement('b');s.textContent=a;e.textContent=b;e.style.fontWeight=300;d.append(s,e);sm.append(d)})}
 const SB_URL='https://wxwnkojzdwxkdowczdwb.supabase.co',SB_KEY='sb_publishable_n2TwVMI5H7xtG6REFeksuw_XzR-AHh9';
 let db=null;try{db=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){}
 let BUSY=[],SHOP='';const toMin=t=>{const[a,b]=t.split(':');return +a*60+ +b};
@@ -386,8 +394,29 @@ const busyAt=(d,t)=>BUSY.some(b=>b.booking_date===d&&t.h*60<toMin(b.start_time)+
 const hasB=d=>BUSY.some(b=>b.booking_date===d),full=d=>T.every(t=>busyAt(d,t));
 async function loadBusy(){if(!db)return;try{const a=fmt(vy,vm,1),b=fmt(vy,vm,new Date(vy,vm+1,0).getDate());const{data,error}=await db.rpc('busy_slots',{from_date:a,to_date:b});if(error||!data)return;BUSY=BUSY.filter(x=>x.booking_date<a||x.booking_date>b).concat(data);draw();if(cur===1)slots()}catch(e){}}
 function renderMenu(){const c=document.querySelector('#services .cards');if(!c)return;const w=c.querySelector('.card.wide');c.innerHTML=SV.map((x,i)=>`<div class="card"><span class="g">✦</span><span class="no">${pad(i+1)}</span><h3>${esc(x[0])}</h3><p>${esc(x[1])}</p><div class="pr"><b>KSh ${x[2].toLocaleString('en-GB')}</b><a href="#book" data-s="${esc(x[0]).replace(/"/g,'&quot;')}">Select →</a></div></div>`).join('')+(w?w.outerHTML:'')}
-async function loadServices(){if(!db)return;try{const{data,error}=await db.from('services').select('*').order('sort_order');if(error||!data||!data.length)return;SV.length=0;data.forEach(x=>SV.push([x.name,x.description||'',x.price,x.id,x.duration_minutes]));renderSV();renderMenu()}catch(e){}}
-async function loadContent(){if(!db)return;try{const{data}=await db.from('site_content').select('key,value');(data||[]).forEach(r=>{if(r.key==='shop_address')SHOP=r.value})}catch(e){}}
+async function loadServices(){if(!db)return;try{const{data,error}=await db.from('services').select('*').eq('active',true).order('sort_order');if(error||!data||!data.length)return;SV.length=0;data.forEach(x=>SV.push([x.name,x.description||'',x.price,x.id,x.duration_minutes]));renderSV();renderMenu()}catch(e){}}
+const escH=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const okUrl=u=>/^https?:\/\//i.test(u||'');
+const ICON={tiktok:'<path d="M14 4v10.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 4c.4 2.3 1.9 3.8 4 4"/>',youtube:'<rect x="3" y="6" width="18" height="12" rx="4"/><path d="M10 9.5v5l4.5-2.5z"/>'};
+async function loadContent(){if(!db)return;try{const{data}=await db.from('site_content').select('key,value'),c={};(data||[]).forEach(r=>c[r.key]=r.value);
+SHOP=c.shop_address||'';if(c.about_text&&c.about_text.trim())$('#abt').textContent=c.about_text;
+document.querySelectorAll('.soc').forEach(s=>{const ig=s.querySelector('a[aria-label^=Instagram]');if(ig&&okUrl(c.instagram))ig.href=c.instagram;
+['tiktok','youtube'].forEach(k=>{if(!okUrl(c[k])||s.querySelector('[data-soc="'+k+'"]'))return;const a=document.createElement('a'),n=k==='tiktok'?'TikTok':'YouTube';a.href=c[k];a.target='_blank';a.rel='noopener';a.dataset.soc=k;a.title=n;a.setAttribute('aria-label',n);a.innerHTML='<svg viewBox="0 0 24 24">'+ICON[k]+'</svg>';const em=s.querySelector('em');em?s.insertBefore(a,em):s.appendChild(a)})})}catch(e){}}
+async function loadFaq(){if(!db)return;try{const{data}=await db.from('faq').select('*').eq('active',true).order('sort_order');if(!data||!data.length)return;$('#fql').innerHTML=data.map(f=>`<details><summary>${escH(f.question)}</summary><p>${escH(f.answer)}</p></details>`).join('')}catch(e){}}
+async function loadPortfolio(){if(!db)return;try{const{data}=await db.from('portfolio').select('*').eq('published',true).order('sort_order');if(!data||!data.length)return;
+document.querySelector('#portfolio .gal').innerHTML=data.map(p=>{const u=`${SB_URL}/storage/v1/object/public/portfolio/${encodeURIComponent(p.storage_path)}`;return`<button class="tile pic" data-lb="db" data-src="${u}" style="background-image:url('${u}');background-position:50% 30%" aria-label="Open photograph full screen">${p.title?`<span>${escH(p.title)}</span>`:''}</button>`}).join('')}catch(e){}}
+async function loadReviews(){if(!db)return;try{const{data}=await db.from('reviews').select('*').eq('published',true).order('sort_order').order('created_at',{ascending:false}).limit(6);if(!data||!data.length)return;
+$('#rvl').innerHTML=data.map(r=>`<blockquote class="quote rq">“${escH(r.body)}”<footer class="small" style="margin-top:12px;font-style:normal">${r.rating?'★'.repeat(r.rating)+' ':''}${escH(r.client_name)}</footer></blockquote>`).join('')}catch(e){}}
+const ls={g:k=>{try{return localStorage.getItem(k)}catch(e){return null}},s:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+$('#rvb').onclick=()=>{$('#rvf').hidden=!$('#rvf').hidden};
+$('#rvf').addEventListener('submit',async e=>{e.preventDefault();const m=$('#rmsg'),n=$('#rn').value.trim(),b=$('#rm').value.trim();
+if($('#rh').value)return;
+if(n.length<2||b.length<10){m.textContent='Please add your name and a short review (at least 10 characters).';return}
+if(Date.now()-(+ls.g('rvt')||0)<60000){m.textContent='Please wait a minute before sending another.';return}
+m.textContent='Sending…';let ok=false;
+if(db){try{const{error}=await db.from('reviews').insert({client_name:n,rating:+$('#rs').value,body:b,published:false});ok=!error}catch(x){}}
+m.textContent=ok?'Thank you. Your review will appear once Joy or Mercy approves it.':'Sorry, we could not send your review. Please try again later.';
+if(ok){ls.s('rvt',Date.now());e.target.reset()}});
 document.querySelectorAll('[data-loc]').forEach(b=>b.onclick=()=>{sel.loc=b.dataset.loc;document.querySelectorAll('[data-loc]').forEach(x=>x.classList.toggle('on',x===b));$('#adr').hidden=sel.loc!=='home';const n=$('#shopnote');n.hidden=false;n.textContent=sel.loc==='home'?'Home visits include a travel fee. Joy or Mercy will confirm the total when they confirm your booking.':(SHOP?'Shop location: '+SHOP:'The shop location will be shared when your booking is confirmed.');$('#le').textContent=''});
 $('#bf').addEventListener('submit',async e=>{e.preventDefault();let ok=true;
 ['n','p'].forEach(i=>{const v=$('#'+i).value.trim();let m='';if(!v)m='Please fill this in.';else if(i==='p'&&!/^(\+?254|0)[17]\d{8}$/.test(v.replace(/[\s-]/g,'')))m='Enter a valid Kenyan number, e.g. 0721 461 344.';errOf(i).textContent=m;if(m)ok=false});
@@ -401,7 +430,7 @@ const where=sel.loc==='home'?'At my place: '+v('l'):'At the shop';
 const txt=encodeURIComponent(`Hello Mercy & Joy Twins Glam, I would like to request a booking.\nService: ${sel.s}\nDate: ${dLab()}\nTime: ${tLab()}\nWhere: ${where}\nName: ${v('n')}\nPhone: ${v('p')}\nNotes: ${v('x')||'-'}`);
 const k=$('#ok');k.innerHTML=`Thank you, <span id="fn"></span>. `+(saved?'Your request has been received. ':'We could not save your request online, so please send it on WhatsApp so it reaches us. ')+`It is <b>not confirmed</b> until Joy or Mercy replies to you.<br><a class="wa" target="_blank" rel="noopener" href="https://wa.me/254740419626?text=${txt}">Message Joy on WhatsApp</a> &nbsp; <a class="wa" target="_blank" rel="noopener" href="https://wa.me/254721461344?text=${txt}">Message Mercy on WhatsApp</a>`;
 $('#fn').textContent=v('n').split(' ')[0];[0,1,2].forEach(i=>$('#p'+i).hidden=true);$('#stp').hidden=true;k.classList.add('on');jump()});
-show(0);loadServices();loadContent();loadBusy();
+show(0);loadServices();loadContent();loadBusy();loadFaq();loadPortfolio();loadReviews();
 const hs=[...document.querySelectorAll('.slides i')];
 if(hs.length>1&&!matchMedia('(prefers-reduced-motion:reduce)').matches){hs[0].classList.remove('on');requestAnimationFrame(()=>requestAnimationFrame(()=>hs[0].classList.add('on')));
 let k=0;setInterval(()=>{hs[k].classList.remove('on');k=(k+1)%hs.length;hs[k].classList.add('on')},7000)}
