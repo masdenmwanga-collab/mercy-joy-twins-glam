@@ -67,7 +67,7 @@ async function bookings(){const m=$('#main');m.dataset.t='bookings';m.innerHTML=
 const{data,error}=await db.from('bookings').select('*').order('booking_date',{ascending:false}).order('start_time');
 if(error)return m.innerHTML=`<p class="bad">Could not load: ${esc(error.message)}</p>`;
 const S=['pending','confirmed','completed','cancelled'],n=s=>s==='all'?data.length:data.filter(b=>b.status===s).length,list=data.filter(b=>filter==='all'||b.status===filter);
-m.innerHTML=`<div class="btns"><button data-act="addbk">+ Add a booking (from WhatsApp or phone)</button></div><div class="chips">${[...S,'all'].map(s=>`<button data-f="${s}" class="${s===filter?'on':''}">${s} (${n(s)})</button>`).join('')}</div>`+
+m.innerHTML=`<div class="btns"><button data-act="addbk">+ Add a booking (from WhatsApp or phone)</button><button class="ghost" data-act="export">Export all bookings (spreadsheet)</button></div><div class="chips">${[...S,'all'].map(s=>`<button data-f="${s}" class="${s===filter?'on':''}">${s} (${n(s)})</button>`).join('')}</div>`+
 (list.length?list.map(b=>{const when=`${fd(b.booking_date)} from ${tf(b.start_time)} to ${tf(endT(b))}`,msg=b.status==='confirmed'?`Hello ${b.client_name}, your ${b.service_name} booking with Mercy & Joy Twins Glam is confirmed for ${when}.${b.total_price?' Total: KSh '+b.total_price+'.':''}${b.deposit_amount?' Deposit to secure your slot: KSh '+b.deposit_amount+'.':''} Thank you!`:`Hello ${b.client_name}, this is Mercy & Joy Twins Glam about your ${b.service_name} booking on ${when}.`;
 return`<div class="card" data-id="${b.id}"><div class="top"><b>${esc(b.client_name)}</b><span class="tag ${b.status}">${b.status}</span></div>
 <p>${esc(b.service_name)}<br>${fd(b.booking_date)}, ${tf(b.start_time)} to ${tf(endT(b))}<br>${b.location_type==='home'?'At client: '+esc(b.address||''):'At the shop'}</p>
@@ -112,6 +112,11 @@ if(a==='save'||a==='savebk'){const o=read(row);if(a==='savebk'){const e2=o.end_t
 else if(a==='del'){if(!confirm('Delete this? This cannot be undone.'))return;
 if(t==='portfolio')await db.storage.from('portfolio').remove([row.dataset.path]);
 const{error}=await db.from(t).delete().eq('id',row.dataset.id);if(error)throw error;toast('Deleted');go(tab)}
+else if(a==='export'){const{data,error}=await db.from('bookings').select('*').order('booking_date');if(error)throw error;
+const cols=[['Date','booking_date'],['Starts','start_time'],['Ends',null],['Service','service_name'],['Client','client_name'],['Phone','client_phone'],['Where','location_type'],['Address','address'],['Notes','notes'],['Travel fee','travel_fee'],['Total','total_price'],['Deposit','deposit_amount'],['Status','status'],['Requested on','created_at']];
+const cell=v=>{v=String(v??'');if(/^[=@\t\r]/.test(v)||(/^[+\-]/.test(v)&&!/^[+\-]?[\d\s]+$/.test(v)))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
+const rows=[cols.map(c=>cell(c[0])).join(',')].concat(data.map(b=>cols.map(([l,k])=>cell(k?(k==='start_time'?b.start_time.slice(0,5):b[k]):endT(b))).join(',')));
+const u=URL.createObjectURL(new Blob(['\ufeff'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'})),x=document.createElement('a');x.href=u;x.download='bookings-'+new Date().toISOString().slice(0,10)+'.csv';document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Downloaded')}
 else if(a==='addbk'){const{error}=await db.from('bookings').insert({service_name:'New booking',booking_date:new Date().toISOString().slice(0,10),start_time:'10:00',duration_minutes:60,location_type:'shop',client_name:'Client name',client_phone:'0700000000',status:'confirmed'});if(error)throw error;filter='confirmed';bookings()}
 else if(a==='add'){const{error}=await db.from(t).insert(CFG[tab].def);if(error)throw error;go(tab)}
 else if(a==='padd'){if(pcount>=LIMIT)return toast('Portfolio is full. Replace or delete a photo first.',true);$('#padd').click()}
