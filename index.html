@@ -322,7 +322,7 @@ button.card{text-align:left;font:inherit;color:inherit;cursor:pointer;width:100%
 <div class="pane" id="p2" hidden><div class="phd"><h3>Confirm booking</h3><button class="ghost" type="button" data-to="1">&larr; Change</button></div>
 <form id="bf" novalidate><div class="two">
 <div class="box"><h4>Booking summary</h4><p>Review your appointment details.</p><div class="sum" id="sm"></div>
-<p class="pay"><b style="font-weight:400;color:var(--soft)">Payment.</b> Nothing is charged now. Joy or Mercy will confirm your slot and share payment details with you.</p></div>
+<p class="pay" id="paynote"><b style="font-weight:400;color:var(--soft)">Payment.</b> Nothing is charged now. Joy or Mercy will confirm your slot and share payment details with you.</p></div>
 <div class="box"><h4>Your details</h4><p>No account needed. Just leave your contact info.</p>
 <div class="f"><label for="n">Full name</label><input id="n" autocomplete="name"><span class="err"></span></div>
 <div class="f"><label for="p">Phone number</label><input id="p" type="tel" autocomplete="tel" placeholder="07xx xxx xxx"><span class="err"></span></div>
@@ -395,11 +395,13 @@ const hasB=d=>BUSY.some(b=>b.booking_date===d),full=d=>T.every(t=>busyAt(d,t));
 async function loadBusy(){if(!db)return;try{const a=fmt(vy,vm,1),b=fmt(vy,vm,new Date(vy,vm+1,0).getDate());const{data,error}=await db.rpc('busy_slots',{from_date:a,to_date:b});if(error||!data)return;BUSY=BUSY.filter(x=>x.booking_date<a||x.booking_date>b).concat(data);draw();if(cur===1)slots()}catch(e){}}
 function renderMenu(){const c=document.querySelector('#services .cards');if(!c)return;const w=c.querySelector('.card.wide');c.innerHTML=SV.map((x,i)=>`<div class="card"><span class="g">✦</span><span class="no">${pad(i+1)}</span><h3>${esc(x[0])}</h3><p>${esc(x[1])}</p><div class="pr"><b>KSh ${x[2].toLocaleString('en-GB')}</b><a href="#book" data-s="${esc(x[0]).replace(/"/g,'&quot;')}">Select →</a></div></div>`).join('')+(w?w.outerHTML:'')}
 async function loadServices(){if(!db)return;try{const{data,error}=await db.from('services').select('*').eq('active',true).order('sort_order');if(error||!data||!data.length)return;SV.length=0;data.forEach(x=>SV.push([x.name,x.description||'',x.price,x.id,x.duration_minutes]));renderSV();renderMenu()}catch(e){}}
+let TRAVEL='',DEP='',PAYD='';
+function updPay(){const n=$('#paynote');if(!n||(!DEP&&!PAYD))return;n.textContent='';const b=document.createElement('b');b.style.cssText='font-weight:400;color:var(--soft)';b.textContent='Payment. ';n.append(b,(DEP?DEP+' ':'')+(PAYD?'Pay to: '+PAYD+'. ':'')+'Joy or Mercy will confirm your slot first.')}
 const escH=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const okUrl=u=>/^https?:\/\//i.test(u||'');
 const ICON={tiktok:'<path d="M14 4v10.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 4c.4 2.3 1.9 3.8 4 4"/>',youtube:'<rect x="3" y="6" width="18" height="12" rx="4"/><path d="M10 9.5v5l4.5-2.5z"/>'};
 async function loadContent(){if(!db)return;try{const{data}=await db.from('site_content').select('key,value'),c={};(data||[]).forEach(r=>c[r.key]=r.value);
-SHOP=c.shop_address||'';if(c.about_text&&c.about_text.trim())$('#abt').textContent=c.about_text;
+SHOP=c.shop_address||'';TRAVEL=c.travel_fee_note||'';DEP=c.deposit_note||'';PAYD=c.payment_details||'';updPay();if(c.about_text&&c.about_text.trim())$('#abt').textContent=c.about_text;
 document.querySelectorAll('.soc').forEach(s=>{const ig=s.querySelector('a[aria-label^=Instagram]');if(ig&&okUrl(c.instagram))ig.href=c.instagram;
 ['tiktok','youtube'].forEach(k=>{if(!okUrl(c[k])||s.querySelector('[data-soc="'+k+'"]'))return;const a=document.createElement('a'),n=k==='tiktok'?'TikTok':'YouTube';a.href=c[k];a.target='_blank';a.rel='noopener';a.dataset.soc=k;a.title=n;a.setAttribute('aria-label',n);a.innerHTML='<svg viewBox="0 0 24 24">'+ICON[k]+'</svg>';const em=s.querySelector('em');em?s.insertBefore(a,em):s.appendChild(a)})})}catch(e){}}
 async function loadFaq(){if(!db)return;try{const{data}=await db.from('faq').select('*').eq('active',true).order('sort_order');if(!data||!data.length)return;$('#fql').innerHTML=data.map(f=>`<details><summary>${escH(f.question)}</summary><p>${escH(f.answer)}</p></details>`).join('')}catch(e){}}
@@ -417,7 +419,7 @@ m.textContent='Sending…';let ok=false;
 if(db){try{const{error}=await db.from('reviews').insert({client_name:n,rating:+$('#rs').value,body:b,published:false});ok=!error}catch(x){}}
 m.textContent=ok?'Thank you. Your review will appear once Joy or Mercy approves it.':'Sorry, we could not send your review. Please try again later.';
 if(ok){ls.s('rvt',Date.now());e.target.reset()}});
-document.querySelectorAll('[data-loc]').forEach(b=>b.onclick=()=>{sel.loc=b.dataset.loc;document.querySelectorAll('[data-loc]').forEach(x=>x.classList.toggle('on',x===b));$('#adr').hidden=sel.loc!=='home';const n=$('#shopnote');n.hidden=false;n.textContent=sel.loc==='home'?'Home visits include a travel fee. Joy or Mercy will confirm the total when they confirm your booking.':(SHOP?'Shop location: '+SHOP:'The shop location will be shared when your booking is confirmed.');$('#le').textContent=''});
+document.querySelectorAll('[data-loc]').forEach(b=>b.onclick=()=>{sel.loc=b.dataset.loc;document.querySelectorAll('[data-loc]').forEach(x=>x.classList.toggle('on',x===b));$('#adr').hidden=sel.loc!=='home';const n=$('#shopnote');n.hidden=false;n.textContent=sel.loc==='home'?'Home visits include a travel fee. '+(TRAVEL||'Joy or Mercy will confirm the total when they confirm your booking.'):(SHOP?'Shop location: '+SHOP:'The shop location will be shared when your booking is confirmed.');$('#le').textContent=''});
 $('#bf').addEventListener('submit',async e=>{e.preventDefault();let ok=true;
 ['n','p'].forEach(i=>{const v=$('#'+i).value.trim();let m='';if(!v)m='Please fill this in.';else if(i==='p'&&!/^(\+?254|0)[17]\d{8}$/.test(v.replace(/[\s-]/g,'')))m='Enter a valid Kenyan number, e.g. 0721 461 344.';errOf(i).textContent=m;if(m)ok=false});
 $('#le').textContent=sel.loc?'':'Please choose where you would like your appointment.';if(!sel.loc)ok=false;
