@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Admin | Mercy &amp; Joy Twins Glam</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:#1a050c;color:#f2ede3;font:16px/1.5 system-ui,sans-serif}
+h1{font:300 2rem Georgia,serif;margin:0}em{color:#e0c18a}a{color:#e0c18a}
+#login{min-height:100vh;display:grid;place-items:center;padding:20px}
+#lf{width:100%;max-width:360px;display:grid;gap:12px;text-align:center}
+input,select,textarea{width:100%;padding:12px;background:#260811;border:1px solid rgba(224,193,138,.25);color:#f2ede3;border-radius:6px;font:inherit}
+input[type=checkbox]{width:auto;margin-right:6px}
+button{padding:11px 16px;background:#c6a15b;color:#1a050c;border:0;border-radius:6px;font:inherit;cursor:pointer}
+button.ghost,nav button,.chips button{background:none;color:#f2ede3;border:1px solid rgba(224,193,138,.3)}
+button.danger{background:none;color:#e8a0a8;border:1px solid #e8a0a8}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid rgba(224,193,138,.2)}
+nav{display:flex;gap:8px;overflow-x:auto;padding:12px 16px}nav button{white-space:nowrap}
+nav button.on,.chips button.on{background:#c6a15b;color:#1a050c}
+main{padding:0 16px 90px;max-width:820px;margin:0 auto}
+.card{background:#260811;border:1px solid rgba(224,193,138,.2);border-radius:10px;padding:16px;margin:14px 0}
+.top{display:flex;justify-content:space-between;align-items:center}.mu{color:rgba(242,237,227,.6)}.bad{color:#e8a0a8}
+.tag{font-size:.75rem;padding:2px 10px;border-radius:20px;border:1px solid}
+.pending{color:#e0c18a}.confirmed{color:#8fd19e}.completed{color:#9ab}.cancelled{color:#e8a0a8}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+label{display:block;font-size:.78rem;color:rgba(242,237,227,.7);margin:8px 0}
+.btns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+img.th{width:100%;max-height:240px;object-fit:cover;border-radius:6px;margin-bottom:6px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#c6a15b;color:#1a050c;padding:10px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .4s}
+#toast.on{opacity:1}#toast.bad{background:#e8a0a8}
+</style></head><body>
+<div id="login" hidden><form id="lf"><h1>Mercy &amp; Joy<br><em>Twins Glam</em></h1><p class="mu">Admin login</p>
+<input id="em" type="email" placeholder="Email" autocomplete="username" required>
+<input id="pw" type="password" placeholder="Password" autocomplete="current-password" required>
+<button>Log in</button><p id="le" class="bad"></p></form></div>
+<div id="app" hidden><header><b>Admin</b><button id="out" class="ghost">Log out</button></header><nav id="tabs"></nav><main id="main"></main></div>
+<div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+<script>
+const SB_URL='https://wxwnkojzdwxkdowczdwb.supabase.co',SB_KEY='sb_publishable_n2TwVMI5H7xtG6REFeksuw_XzR-AHh9';
+const db=window.supabase.createClient(SB_URL,SB_KEY),$=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TABS=[['bookings','Bookings'],['services','Services'],['portfolio','Portfolio'],['reviews','Reviews'],['faq','FAQ'],['settings','Settings']];
+const LIMIT=12;let tab='bookings',filter='pending',pcount=0;
+const CFG={
+services:{t:'services',o:'sort_order',f:[['name','Name'],['description','Description','area'],['price','Price (KSh)','num'],['duration_minutes','Duration (minutes)','num'],['category','Group (signature or bridal)'],['sort_order','Order on site','num'],['active','Show on website','bool']],def:{name:'New service',price:0}},
+reviews:{t:'reviews',o:'created_at',asc:false,f:[['client_name','Client name'],['rating','Stars (1 to 5)','num'],['body','Review','area'],['published','Published on website','bool']],def:{client_name:'Client name',body:'Review text goes here'}},
+faq:{t:'faq',o:'sort_order',f:[['question','Question'],['answer','Answer','area'],['sort_order','Order','num'],['active','Show on website','bool']],def:{question:'New question',answer:'Answer goes here'}}};
+const LABEL={phone_joy:'Joy WhatsApp number (254...)',phone_mercy:'Mercy WhatsApp number (254...)',instagram:'Instagram link',tiktok:'TikTok link',youtube:'YouTube link',shop_address:'Shop address',shop_map_link:'Shop Google Maps link',travel_fee_note:'Travel fee note',deposit_note:'Deposit note',about_text:'About text'};
+function toast(m,bad){const t=$('#toast');t.textContent=m;t.className='on'+(bad?' bad':'');clearTimeout(toast.i);toast.i=setTimeout(()=>t.className='',3000)}
+const fd=d=>new Date(d+'T00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
+const wa=p=>{p=String(p).replace(/\D/g,'');return p.startsWith('0')?'254'+p.slice(1):p};
+
+async function init(){const{data:{session}}=await db.auth.getSession();session?enter():$('#login').hidden=false}
+async function enter(){const{data:ok}=await db.rpc('is_admin');
+if(!ok){await db.auth.signOut();$('#app').hidden=true;$('#login').hidden=false;$('#le').textContent='This account is not an admin.';return}
+$('#login').hidden=true;$('#app').hidden=false;$('#tabs').innerHTML=TABS.map(([k,l])=>`<button data-tab="${k}">${l}</button>`).join('');go('bookings')}
+$('#lf').addEventListener('submit',async e=>{e.preventDefault();$('#le').textContent='';
+const{error}=await db.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});
+if(error){$('#le').textContent='Wrong email or password.';return}enter()});
+$('#out').onclick=async()=>{await db.auth.signOut();location.reload()};
+function go(t){tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+({bookings,portfolio,settings})[t]?({bookings,portfolio,settings})[t]():gen(t)}
+
+async function bookings(){const m=$('#main');m.dataset.t='bookings';m.innerHTML='<p class="mu">Loading…</p>';
+const{data,error}=await db.from('bookings').select('*').order('booking_date',{ascending:false}).order('start_time');
+if(error)return m.innerHTML=`<p class="bad">Could not load: ${esc(error.message)}</p>`;
+const S=['pending','confirmed','completed','cancelled'],n=s=>s==='all'?data.length:data.filter(b=>b.status===s).length,list=data.filter(b=>filter==='all'||b.status===filter);
+m.innerHTML=`<div class="chips">${[...S,'all'].map(s=>`<button data-f="${s}" class="${s===filter?'on':''}">${s} (${n(s)})</button>`).join('')}</div>`+
+(list.length?list.map(b=>{const msg=`Hello ${b.client_name}, this is Mercy & Joy Twins Glam about your ${b.service_name} booking on ${fd(b.booking_date)} at ${b.start_time.slice(0,5)}.`;
+return`<div class="card" data-id="${b.id}"><div class="top"><b>${esc(b.client_name)}</b><span class="tag ${b.status}">${b.status}</span></div>
+<p>${esc(b.service_name)}<br>${fd(b.booking_date)} at ${b.start_time.slice(0,5)}<br>${b.location_type==='home'?'At client: '+esc(b.address||''):'At the shop'}</p>
+${b.notes?`<p class="mu">“${esc(b.notes)}”</p>`:''}
+<p><a href="tel:+${wa(b.client_phone)}">${esc(b.client_phone)}</a> · <a target="_blank" rel="noopener" href="https://wa.me/${wa(b.client_phone)}?text=${encodeURIComponent(msg)}">WhatsApp client</a></p>
+<div class="g3"><label>Travel fee<input data-k="travel_fee" type="number" value="${b.travel_fee??''}"></label><label>Total<input data-k="total_price" type="number" value="${b.total_price??''}"></label><label>Deposit<input data-k="deposit_amount" type="number" value="${b.deposit_amount??''}"></label></div>
+<label>Status<select data-k="status">${S.map(s=>`<option ${s===b.status?'selected':''}>${s}</option>`).join('')}</select></label>
+<div class="btns"><button data-act="savebk">Save</button><button class="danger" data-act="del">Delete</button></div></div>`}).join(''):'<p class="mu">Nothing here yet.</p>')}
+
+const field=(r,k,l,t)=>t==='bool'?`<label><input type="checkbox" data-k="${k}" ${r[k]?'checked':''}>${l}</label>`:t==='area'?`<label>${l}<textarea rows="3" data-k="${k}">${esc(r[k])}</textarea></label>`:`<label>${l}<input data-k="${k}" type="${t==='num'?'number':'text'}" value="${esc(r[k])}"></label>`;
+const read=row=>{const o={};row.querySelectorAll('[data-k]').forEach(i=>{o[i.dataset.k]=i.type==='checkbox'?i.checked:i.type==='number'?(i.value===''?null:+i.value):i.value});return o};
+async function gen(n){const c=CFG[n],m=$('#main');m.dataset.t=c.t;m.innerHTML='<p class="mu">Loading…</p>';
+const{data,error}=await db.from(c.t).select('*').order(c.o,{ascending:c.asc!==false});
+if(error)return m.innerHTML=`<p class="bad">Could not load: ${esc(error.message)}</p>`;
+m.innerHTML=`<div class="btns"><button data-act="add">+ Add new</button></div>`+(data.length?data.map(r=>`<div class="card" data-id="${r.id}">${c.f.map(([k,l,t])=>field(r,k,l,t)).join('')}<div class="btns"><button data-act="save">Save</button><button class="danger" data-act="del">Delete</button></div></div>`).join(''):'<p class="mu">Nothing here yet.</p>')}
+
+const pub=p=>`${SB_URL}/storage/v1/object/public/portfolio/${p}`;
+async function portfolio(){const m=$('#main');m.dataset.t='portfolio';m.innerHTML='<p class="mu">Loading…</p>';
+const{data,error}=await db.from('portfolio').select('*').order('sort_order');
+if(error)return m.innerHTML=`<p class="bad">Could not load: ${esc(error.message)}</p>`;pcount=data.length;
+m.innerHTML=`<p class="mu">Best work only. ${pcount} of ${LIMIT} photos used. When it is full, replace or delete one to add another. Videos: link your TikTok or YouTube instead.</p>
+<div class="btns"><button data-act="padd">+ Add photo</button></div><input id="padd" type="file" accept="image/*" hidden>`+
+data.map(r=>`<div class="card" data-id="${r.id}" data-path="${esc(r.storage_path)}"><img class="th" src="${pub(r.storage_path)}" alt="">
+${field(r,'title','Title')}${field(r,'category','Category')}${field(r,'sort_order','Order (1 shows first)','num')}${field(r,'published','Show on website','bool')}
+<div class="btns"><button data-act="save">Save</button><button class="ghost" data-act="prep">Replace photo</button><button class="danger" data-act="del">Delete</button></div><input type="file" accept="image/*" hidden data-rep></div>`).join('')}
+function comp(f){return new Promise((res,rej)=>{const i=new Image();i.onload=()=>{const r=Math.min(1,1600/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*r;c.height=i.height*r;c.getContext('2d').drawImage(i,0,0,c.width,c.height);c.toBlob(b=>b?res(b):rej(new Error('Could not read the photo')),'image/jpeg',.82)};i.onerror=()=>rej(new Error('Could not read the photo'));i.src=URL.createObjectURL(f)})}
+async function up(f){const b=await comp(f),p=Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';const{error}=await db.storage.from('portfolio').upload(p,b,{contentType:'image/jpeg'});if(error)throw error;return p}
+
+async function settings(){const m=$('#main');m.dataset.t='site_content';m.innerHTML='<p class="mu">Loading…</p>';
+const{data,error}=await db.from('site_content').select('*');if(error)return m.innerHTML=`<p class="bad">Could not load: ${esc(error.message)}</p>`;
+const keys=Object.keys(LABEL),v=Object.fromEntries(data.map(r=>[r.key,r.value]));
+m.innerHTML=`<div class="card">${keys.map(k=>k==='about_text'?`<label>${LABEL[k]}<textarea rows="5" data-key="${k}">${esc(v[k])}</textarea></label>`:`<label>${LABEL[k]}<input data-key="${k}" value="${esc(v[k])}"></label>`).join('')}<div class="btns"><button data-act="setsave">Save settings</button></div></div>`}
+
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const row=b.closest('[data-id]'),m=$('#main'),t=m.dataset.t;
+if(b.dataset.tab)return go(b.dataset.tab);
+if(b.dataset.f){filter=b.dataset.f;return bookings()}
+const a=b.dataset.act;if(!a)return;
+try{
+if(a==='save'||a==='savebk'){const{error}=await db.from(t).update(read(row)).eq('id',row.dataset.id);if(error)throw error;toast('Saved');if(a==='savebk')bookings()}
+else if(a==='del'){if(!confirm('Delete this? This cannot be undone.'))return;
+if(t==='portfolio')await db.storage.from('portfolio').remove([row.dataset.path]);
+const{error}=await db.from(t).delete().eq('id',row.dataset.id);if(error)throw error;toast('Deleted');go(tab)}
+else if(a==='add'){const{error}=await db.from(t).insert(CFG[tab].def);if(error)throw error;go(tab)}
+else if(a==='padd'){if(pcount>=LIMIT)return toast('Portfolio is full. Replace or delete a photo first.',true);$('#padd').click()}
+else if(a==='prep')row.querySelector('[data-rep]').click();
+else if(a==='setsave'){const rows=[...document.querySelectorAll('[data-key]')].map(i=>({key:i.dataset.key,value:i.value.trim()}));const{error}=await db.from('site_content').upsert(rows);if(error)throw error;toast('Saved')}
+}catch(x){toast(x.message||'Something went wrong',true)}});
+document.addEventListener('change',async e=>{const i=e.target;if(i.type!=='file'||!i.files[0])return;
+try{toast('Uploading…');const p=await up(i.files[0]);
+if(i.id==='padd'){const{error}=await db.from('portfolio').insert({storage_path:p,title:'',sort_order:pcount+1});if(error)throw error}
+else{const row=i.closest('[data-id]'),old=row.dataset.path,{error}=await db.from('portfolio').update({storage_path:p}).eq('id',row.dataset.id);if(error)throw error;await db.storage.from('portfolio').remove([old])}
+toast('Photo saved');portfolio()}catch(x){toast(x.message||'Upload failed',true)}});
+init();
+</script></body></html>
