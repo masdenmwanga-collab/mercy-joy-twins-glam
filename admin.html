@@ -46,6 +46,9 @@ reviews:{t:'reviews',o:'created_at',asc:false,f:[['client_name','Client name'],[
 faq:{t:'faq',o:'sort_order',f:[['question','Question'],['answer','Answer','area'],['sort_order','Order','num'],['active','Show on website','bool']],def:{question:'New question',answer:'Answer goes here'}}};
 const LABEL={phone_joy:'Joy WhatsApp number (254...)',phone_mercy:'Mercy WhatsApp number (254...)',instagram:'Instagram link',tiktok:'TikTok link',youtube:'YouTube link',shop_address:'Shop address',shop_map_link:'Shop Google Maps link',travel_fee_note:'Travel fee note',deposit_note:'Deposit note',about_text:'About text'};
 function toast(m,bad){const t=$('#toast');t.textContent=m;t.className='on'+(bad?' bad':'');clearTimeout(toast.i);toast.i=setTimeout(()=>t.className='',3000)}
+const toM=t=>{const[a,b]=t.split(':');return +a*60+ +b},pad2=n=>String(n).padStart(2,'0');
+const endT=b=>{const m=toM(b.start_time)+b.duration_minutes;return pad2(Math.floor(m/60)%24)+':'+pad2(m%60)};
+const tf=t=>{let[h,m]=t.split(':');h=+h;return (h%12||12)+':'+m.slice(0,2)+(h<12?' AM':' PM')};
 const fd=d=>new Date(d+'T00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'});
 const wa=p=>{p=String(p).replace(/\D/g,'');return p.startsWith('0')?'254'+p.slice(1):p};
 
@@ -64,12 +67,14 @@ async function bookings(){const m=$('#main');m.dataset.t='bookings';m.innerHTML=
 const{data,error}=await db.from('bookings').select('*').order('booking_date',{ascending:false}).order('start_time');
 if(error)return m.innerHTML=`<p class="bad">Could not load: ${esc(error.message)}</p>`;
 const S=['pending','confirmed','completed','cancelled'],n=s=>s==='all'?data.length:data.filter(b=>b.status===s).length,list=data.filter(b=>filter==='all'||b.status===filter);
-m.innerHTML=`<div class="chips">${[...S,'all'].map(s=>`<button data-f="${s}" class="${s===filter?'on':''}">${s} (${n(s)})</button>`).join('')}</div>`+
-(list.length?list.map(b=>{const msg=`Hello ${b.client_name}, this is Mercy & Joy Twins Glam about your ${b.service_name} booking on ${fd(b.booking_date)} at ${b.start_time.slice(0,5)}.`;
+m.innerHTML=`<div class="btns"><button data-act="addbk">+ Add a booking (from WhatsApp or phone)</button></div><div class="chips">${[...S,'all'].map(s=>`<button data-f="${s}" class="${s===filter?'on':''}">${s} (${n(s)})</button>`).join('')}</div>`+
+(list.length?list.map(b=>{const when=`${fd(b.booking_date)} from ${tf(b.start_time)} to ${tf(endT(b))}`,msg=b.status==='confirmed'?`Hello ${b.client_name}, your ${b.service_name} booking with Mercy & Joy Twins Glam is confirmed for ${when}.${b.total_price?' Total: KSh '+b.total_price+'.':''}${b.deposit_amount?' Deposit to secure your slot: KSh '+b.deposit_amount+'.':''} Thank you!`:`Hello ${b.client_name}, this is Mercy & Joy Twins Glam about your ${b.service_name} booking on ${when}.`;
 return`<div class="card" data-id="${b.id}"><div class="top"><b>${esc(b.client_name)}</b><span class="tag ${b.status}">${b.status}</span></div>
-<p>${esc(b.service_name)}<br>${fd(b.booking_date)} at ${b.start_time.slice(0,5)}<br>${b.location_type==='home'?'At client: '+esc(b.address||''):'At the shop'}</p>
+<p>${esc(b.service_name)}<br>${fd(b.booking_date)}, ${tf(b.start_time)} to ${tf(endT(b))}<br>${b.location_type==='home'?'At client: '+esc(b.address||''):'At the shop'}</p>
 ${b.notes?`<p class="mu">“${esc(b.notes)}”</p>`:''}
-<p><a href="tel:+${wa(b.client_phone)}">${esc(b.client_phone)}</a> · <a target="_blank" rel="noopener" href="https://wa.me/${wa(b.client_phone)}?text=${encodeURIComponent(msg)}">WhatsApp client</a></p>
+<p><a href="tel:+${wa(b.client_phone)}">${esc(b.client_phone)}</a> · <a target="_blank" rel="noopener" href="https://wa.me/${wa(b.client_phone)}?text=${encodeURIComponent(msg)}">Message client on WhatsApp</a></p>
+<details><summary class="mu">Edit client details</summary><label>Service<input data-k="service_name" value="${esc(b.service_name)}"></label><label>Client name<input data-k="client_name" value="${esc(b.client_name)}"></label><label>Phone<input data-k="client_phone" value="${esc(b.client_phone)}"></label><label>Where<select data-k="location_type"><option value="shop" ${b.location_type==='shop'?'selected':''}>At the shop</option><option value="home" ${b.location_type==='home'?'selected':''}>At client's place</option></select></label><label>Address (home visits)<input data-k="address" value="${esc(b.address||'')}"></label></details>
+<div class="g3"><label>Date<input data-k="booking_date" type="date" value="${b.booking_date}"></label><label>Starts<input data-k="start_time" type="time" value="${b.start_time.slice(0,5)}"></label><label>Ends<input data-k="end_time" type="time" value="${endT(b)}"></label></div>
 <div class="g3"><label>Travel fee<input data-k="travel_fee" type="number" value="${b.travel_fee??''}"></label><label>Total<input data-k="total_price" type="number" value="${b.total_price??''}"></label><label>Deposit<input data-k="deposit_amount" type="number" value="${b.deposit_amount??''}"></label></div>
 <label>Status<select data-k="status">${S.map(s=>`<option ${s===b.status?'selected':''}>${s}</option>`).join('')}</select></label>
 <div class="btns"><button data-act="savebk">Save</button><button class="danger" data-act="del">Delete</button></div></div>`}).join(''):'<p class="mu">Nothing here yet.</p>')}
@@ -103,10 +108,11 @@ if(b.dataset.tab)return go(b.dataset.tab);
 if(b.dataset.f){filter=b.dataset.f;return bookings()}
 const a=b.dataset.act;if(!a)return;
 try{
-if(a==='save'||a==='savebk'){const{error}=await db.from(t).update(read(row)).eq('id',row.dataset.id);if(error)throw error;toast('Saved');if(a==='savebk')bookings()}
+if(a==='save'||a==='savebk'){const o=read(row);if(a==='savebk'){const e2=o.end_time;delete o.end_time;if(!o.booking_date||!o.start_time)throw new Error('Please set the date and start time.');if(e2){const d=toM(e2)-toM(o.start_time);if(d<=0)throw new Error('The end time must be after the start time.');o.duration_minutes=d}}const{error}=await db.from(t).update(o).eq('id',row.dataset.id);if(error)throw error;toast('Saved');if(a==='savebk')bookings()}
 else if(a==='del'){if(!confirm('Delete this? This cannot be undone.'))return;
 if(t==='portfolio')await db.storage.from('portfolio').remove([row.dataset.path]);
 const{error}=await db.from(t).delete().eq('id',row.dataset.id);if(error)throw error;toast('Deleted');go(tab)}
+else if(a==='addbk'){const{error}=await db.from('bookings').insert({service_name:'New booking',booking_date:new Date().toISOString().slice(0,10),start_time:'10:00',duration_minutes:60,location_type:'shop',client_name:'Client name',client_phone:'0700000000',status:'confirmed'});if(error)throw error;filter='confirmed';bookings()}
 else if(a==='add'){const{error}=await db.from(t).insert(CFG[tab].def);if(error)throw error;go(tab)}
 else if(a==='padd'){if(pcount>=LIMIT)return toast('Portfolio is full. Replace or delete a photo first.',true);$('#padd').click()}
 else if(a==='prep')row.querySelector('[data-rep]').click();
